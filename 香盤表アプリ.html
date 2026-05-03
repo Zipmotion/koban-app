@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>香盤表アプリ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@400;700&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ac:#1D9E75;--ac-lt:#E1F5EE;--ac-dk:#085041;--ac-md:#0F6E56;
+  --bg:#f4f3ef;--bg2:#fff;--bg3:#f9f8f5;
+  --tx:#1a1a18;--tx2:#6b6b65;--tx3:#9b9b94;
+  --bd:rgba(0,0,0,.1);--bd2:rgba(0,0,0,.18);
+  --r:8px;--r2:12px;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shadow-md:0 4px 12px rgba(0,0,0,.1);
+}
+html,body{height:100%;font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--tx);font-size:13px}
+h1,h2,h3{font-family:'Noto Serif JP',serif}
+
+/* ── APP SHELL ── */
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+/* ── TOP BAR ── */
+.topbar{display:flex;align-items:center;gap:10px;padding:0 18px;height:52px;background:var(--ac-dk);color:#fff;flex-shrink:0;box-shadow:var(--shadow-md)}
+.topbar-logo{font-family:'Noto Serif JP',serif;font-size:16px;font-weight:700;letter-spacing:.05em;margin-right:6px}
+.topbar-sep{width:1px;height:22px;background:rgba(255,255,255,.2)}
+.topbar-proj{font-size:12px;color:rgba(255,255,255,.75);cursor:pointer;padding:3px 6px;border-radius:4px;border:1px solid transparent}
+.topbar-proj:hover{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.08)}
+.spacer{flex:1}
+.topbtn{font-size:11px;padding:5px 12px;border-radius:var(--r);border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;font-family:'Noto Sans JP',sans-serif;transition:all .15s}
+.topbtn:hover{background:rgba(255,255,255,.2)}
+.topbtn-primary{background:#fff;color:var(--ac-dk);border-color:#fff;font-weight:500}
+.topbtn-primary:hover{background:#e8f5ef;border-color:#e8f5ef}
+
+/* ── PROJECT BAR ── */
+.projbar{background:var(--bg2);border-bottom:1px solid var(--bd);padding:8px 18px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;flex-shrink:0}
+.pf{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--tx2)}
+.pf input{font-size:11px;padding:3px 7px;border:1px solid var(--bd);border-radius:5px;background:var(--bg3);color:var(--tx);font-family:'Noto Sans JP',sans-serif}
+.pf input:focus{outline:none;border-color:var(--ac);background:#fff}
+
+/* ── VERSION BAR ── */
+.verbar{background:var(--bg3);border-bottom:1px solid var(--bd);padding:5px 18px;display:flex;align-items:center;gap:10px;font-size:11px;color:var(--tx2);flex-shrink:0}
+.vbadge{padding:2px 9px;border-radius:10px;font-size:10px;font-weight:700;letter-spacing:.04em}
+.vbadge.kakutei{background:#EAF3DE;color:#3B6D11;border:1px solid #C0DD97}
+.vbadge.kari{background:#FAEEDA;color:#854F0B;border:1px solid #FAC775}
+.ver-small-btn{font-size:10px;padding:2px 8px;border:1px solid var(--bd2);border-radius:5px;background:var(--bg2);color:var(--tx2);cursor:pointer}
+.ver-small-btn:hover{background:var(--bg);color:var(--tx)}
+
+/* ── TABS ── */
+.tabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--bd);flex-shrink:0;padding:0 18px}
+.tab{padding:9px 16px;font-size:12px;cursor:pointer;color:var(--tx2);border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s;font-family:'Noto Sans JP',sans-serif}
+.tab.active{color:var(--ac);border-bottom-color:var(--ac);font-weight:500}
+.tab:hover:not(.active){color:var(--tx)}
+
+/* ── STATS ── */
+.stats{display:flex;gap:1px;background:var(--bd);border-bottom:1px solid var(--bd);flex-shrink:0}
+.stat{flex:1;background:var(--bg2);padding:8px 16px;text-align:center}
+.stat-v{font-size:20px;font-weight:700;color:var(--tx);font-family:'Noto Serif JP',serif}
+.stat-l{font-size:10px;color:var(--tx3);margin-top:1px}
+
+/* ── BODY ── */
+.body{display:flex;flex:1;overflow:hidden}
+
+/* ── TABLE AREA ── */
+.tbl-area{flex:1;overflow:auto}
+.tbl-wrap{min-width:900px}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+thead th{position:sticky;top:0;z-index:5;padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--tx2);background:var(--bg3);border-bottom:1px solid var(--bd2);white-space:nowrap;letter-spacing:.03em}
+tbody tr{border-bottom:1px solid var(--bd)}
+tbody tr:hover{background:#f7f6f2}
+td{padding:8px 10px;vertical-align:top;color:var(--tx)}
+td input,td select{font-size:11px;padding:2px 5px;border:1px solid var(--bd);border-radius:4px;background:transparent;color:var(--tx);width:100%;font-family:'Noto Sans JP',sans-serif}
+td input:focus,td select:focus{outline:none;border-color:var(--ac);background:#fff}
+.snum{font-weight:700;font-size:12px}
+.scut{font-size:10px;color:var(--tx3)}
+.chips{display:flex;flex-wrap:wrap;gap:2px}
+.chip{font-size:10px;padding:2px 6px;border-radius:4px;white-space:nowrap;border:1px solid}
+.st{font-size:10px;padding:2px 7px;border-radius:10px;font-weight:700;white-space:nowrap}
+.st-ok{background:#EAF3DE;color:#3B6D11}
+.st-adj{background:#FAEEDA;color:#854F0B}
+.st-ng{background:#FCEBEB;color:#A32D2D}
+.st-nd{background:#f0f0ed;color:#5f5f5a}
+.add-row-btn{width:100%;padding:10px 18px;font-size:11.5px;color:var(--tx3);border:none;background:transparent;cursor:pointer;text-align:left;font-family:'Noto Sans JP',sans-serif;border-top:1px solid var(--bd)}
+.add-row-btn:hover{background:var(--bg3);color:var(--tx)}
+.row-actions{display:flex;gap:4px}
+.ra{font-size:10px;padding:2px 7px;border:1px solid var(--bd);border-radius:4px;background:var(--bg2);color:var(--tx2);cursor:pointer}
+.ra:hover{background:var(--bg)}
+.ra-del{color:#A32D2D;border-color:#F7C1C1}
+.ra-del:hover{background:#FCEBEB}
+
+/* ── SIDEBAR ── */
+.sidebar{width:210px;border-left:1px solid var(--bd);overflow-y:auto;background:var(--bg2);flex-shrink:0;padding:14px}
+.sb-sec{margin-bottom:16px}
+.sb-label{font-size:10px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.sb-field{margin-bottom:7px}
+.sb-field label{font-size:10px;color:var(--tx3);display:block;margin-bottom:2px}
+.sb-field input,.sb-field textarea{font-size:11px;padding:4px 7px;border:1px solid var(--bd);border-radius:5px;background:var(--bg3);color:var(--tx);width:100%;font-family:'Noto Sans JP',sans-serif}
+.sb-field input:focus,.sb-field textarea:focus{outline:none;border-color:var(--ac);background:#fff}
+.sb-field textarea{resize:vertical;min-height:54px}
+.member-card{display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:var(--r);border:1px solid var(--bd);background:var(--bg3);margin-bottom:5px}
+.av{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0}
+.mc-info{flex:1;min-width:0}
+.mc-name{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx)}
+.mc-role{font-size:9px;color:var(--tx3)}
+
+/* ── MODAL ── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);align-items:center;justify-content:center;z-index:200}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:var(--r2);box-shadow:var(--shadow-md);padding:22px;width:440px;max-width:96vw;max-height:92vh;overflow-y:auto}
+.modal h3{font-size:14px;font-weight:700;margin-bottom:14px;font-family:'Noto Serif JP',serif}
+.fr{display:flex;flex-direction:column;gap:3px;margin-bottom:9px}
+.fr label{font-size:10px;color:var(--tx2);font-weight:500}
+.fr input,.fr select,.fr textarea{font-size:12px;padding:6px 8px;border:1px solid var(--bd2);border-radius:6px;background:var(--bg3);color:var(--tx);font-family:'Noto Sans JP',sans-serif;width:100%}
+.fr input:focus,.fr select:focus,.fr textarea:focus{outline:none;border-color:var(--ac);background:#fff}
+.fr textarea{resize:vertical;min-height:52px}
+.fr-row{display:flex;gap:8px}
+.fr-row .fr{flex:1}
+.modal-sep{height:1px;background:var(--bd);margin:10px 0}
+.ma{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.mbtn{font-size:12px;padding:7px 16px;border-radius:var(--r);border:1px solid var(--bd2);background:var(--bg3);color:var(--tx);cursor:pointer;font-family:'Noto Sans JP',sans-serif}
+.mbtn:hover{background:var(--bg)}
+.mbtn-p{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:500}
+.mbtn-p:hover{background:var(--ac-dk)}
+
+/* ── PRINT ── */
+@media print{
+  .topbar,.projbar,.verbar,.tabs,.stats,.sidebar,.add-row-btn,.row-actions,.no-print{display:none!important}
+  .body{display:block}
+  .tbl-area{overflow:visible}
+  table{font-size:9px}
+  .app{height:auto}
+}
+
+/* ── COLOR CLASSES ── */
+.c-teal{background:#E1F5EE;color:#085041;border-color:#5DCAA5}
+.c-blue{background:#E6F1FB;color:#0C447C;border-color:#85B7EB}
+.c-coral{background:#FAECE7;color:#712B13;border-color:#F0997B}
+.c-purple{background:#EEEDFE;color:#3C3489;border-color:#AFA9EC}
+.c-amber{background:#FAEEDA;color:#633806;border-color:#EF9F27}
+.c-pink{background:#FBEAF0;color:#72243E;border-color:#ED93B1}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--ac-dk);color:#fff;padding:10px 18px;border-radius:var(--r);font-size:12px;z-index:999;opacity:0;transform:translateY(8px);transition:all .25s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <span class="topbar-logo">香盤表</span>
+  <div class="topbar-sep"></div>
+  <span class="topbar-proj" id="topbar-title" onclick="document.getElementById('p-title').focus()">作品タイトル</span>
+  <div class="spacer"></div>
+  <button class="topbtn no-print" onclick="openSceneModal()">＋ シーン追加</button>
+  <button class="topbtn no-print" onclick="openMemberModal('cast')">＋ キャスト追加</button>
+  <button class="topbtn no-print" onclick="openMemberModal('staff')">＋ スタッフ追加</button>
+  <div class="topbar-sep"></div>
+  <button class="topbtn no-print" onclick="doPrint()">印刷</button>
+  <button class="topbtn-primary topbtn no-print" onclick="doPDF()">PDF出力</button>
+</div>
+
+<!-- PROJECT BAR -->
+<div class="projbar">
+  <div class="pf"><span>作品名</span><input id="p-title" value="作品タイトル" style="width:130px" oninput="syncTitle()"></div>
+  <div class="pf"><span>撮影日</span><input id="p-date" type="date" value="2026-05-10" style="width:128px"></div>
+  <div class="pf"><span>監督</span><input id="p-dir" value="山田 太郎" style="width:90px"></div>
+  <div class="pf"><span>プロデューサー</span><input id="p-prd" value="鈴木 次郎" style="width:90px"></div>
+  <div class="pf"><span>集合場所</span><input id="p-meet" value="スタジオAエントランス" style="width:140px"></div>
+  <div class="pf"><span>集合時刻</span><input id="p-mtime" type="time" value="08:30" style="width:78px"></div>
+</div>
+
+<!-- VERSION BAR -->
+<div class="verbar">
+  <span id="vbadge" class="vbadge kari">仮</span>
+  <span id="vtext">Ver.1.0</span>
+  <span>更新日: <span id="vdate"></span></span>
+  <div class="spacer"></div>
+  <button class="ver-small-btn no-print" onclick="toggleKakutei()">確定/仮 切替</button>
+  <button class="ver-small-btn no-print" onclick="bumpVer()">バージョンアップ</button>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="showTab('scenes',this)">シーン一覧</div>
+  <div class="tab" onclick="showTab('cast',this)">出演者</div>
+  <div class="tab" onclick="showTab('staff',this)">スタッフ</div>
+  <div class="tab" onclick="showTab('costume',this)">衣装・メイク</div>
+</div>
+
+<!-- STATS -->
+<div class="stats">
+  <div class="stat"><div class="stat-v" id="s-scenes">0</div><div class="stat-l">シーン数</div></div>
+  <div class="stat"><div class="stat-v" id="s-cast">0</div><div class="stat-l">出演者</div></div>
+  <div class="stat"><div class="stat-v" id="s-staff">0</div><div class="stat-l">スタッフ</div></div>
+  <div class="stat"><div class="stat-v" id="s-total">0h 0m</div><div class="stat-l">合計時間</div></div>
+  <div class="stat"><div class="stat-v" id="s-ok">0</div><div class="stat-l">確定シーン</div></div>
+</div>
+
+<!-- BODY -->
+<div class="body">
+  <!-- TABLE AREA -->
+  <div class="tbl-area" id="tbl-area">
+
+    <!-- シーン一覧 -->
+    <div class="tbl-wrap" id="tab-scenes">
+      <table>
+        <thead><tr>
+          <th>シーン</th><th>カット</th><th>開始</th><th>終了</th>
+          <th>撮影場所</th><th>出演者</th><th>スタッフ</th>
+          <th>衣装・メイク</th><th>撮影内容</th><th>備考</th>
+          <th>状態</th><th class="no-print"></th>
+        </tr></thead>
+        <tbody id="scene-body"></tbody>
+      </table>
+      <button class="add-row-btn no-print" onclick="openSceneModal()">＋ シーンを追加する</button>
+    </div>
+
+    <!-- 出演者タブ -->
+    <div class="tbl-wrap" id="tab-cast" style="display:none">
+      <table>
+        <thead><tr><th>氏名</th><th>役名</th><th>入り時間</th><th>終了予定</th><th>控え室</th><th>連絡先</th><th>備考</th><th class="no-print"></th></tr></thead>
+        <tbody id="cast-body"></tbody>
+      </table>
+      <button class="add-row-btn no-print" onclick="openMemberModal('cast')">＋ 出演者を追加する</button>
+    </div>
+
+    <!-- スタッフタブ -->
+    <div class="tbl-wrap" id="tab-staff" style="display:none">
+      <table>
+        <thead><tr><th>氏名</th><th>役職</th><th>担当</th><th>入り時間</th><th>連絡先</th><th>備考</th><th class="no-print"></th></tr></thead>
+        <tbody id="staff-body"></tbody>
+      </table>
+      <button class="add-row-btn no-print" onclick="openMemberModal('staff')">＋ スタッフを追加する</button>
+    </div>
+
+    <!-- 衣装・メイクタブ -->
+    <div class="tbl-wrap" id="tab-costume" style="display:none">
+      <table>
+        <thead><tr><th>シーン/カット</th><th>出演者</th><th>衣装</th><th>メイク</th><th>備考（つながり注意）</th></tr></thead>
+        <tbody id="costume-body"></tbody>
+      </table>
+    </div>
+
+  </div><!-- /tbl-area -->
+
+  <!-- SIDEBAR: studio info + member list -->
+  <div class="sidebar no-print">
+    <div class="sb-sec">
+      <div class="sb-label">スタジオ情報</div>
+      <div class="sb-field"><label>スタジオ名</label><input id="st-name" value="スタジオA"></div>
+      <div class="sb-field"><label>住所</label><input id="st-addr" value="東京都渋谷区〇〇1-2-3"></div>
+      <div class="sb-field"><label>電話番号</label><input id="st-tel" value="03-0000-0000"></div>
+      <div class="sb-field"><label>当日担当者</label><input id="st-contact" value="田中 担当"></div>
+      <div class="sb-field"><label>最寄り駅</label><input id="st-sta" value="渋谷駅 徒歩5分"></div>
+      <div class="sb-field"><label>部屋割り</label><textarea id="st-map">1F: 撮影メイン
+2F: 控え室A・B
+3F: 衣装・メイク室</textarea></div>
+    </div>
+    <div class="sb-sec">
+      <div class="sb-label">キャスト / スタッフ</div>
+      <div id="member-sidebar"></div>
+    </div>
+  </div>
+</div><!-- /body -->
+
+</div><!-- /app -->
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- SCENE MODAL -->
+<div class="modal-bg" id="scene-modal">
+  <div class="modal">
+    <h3 id="sm-title">シーンを追加</h3>
+    <div class="fr-row">
+      <div class="fr"><label>シーン番号</label><input id="f-scene" placeholder="例: S-01"></div>
+      <div class="fr"><label>カット番号</label><input id="f-cut" placeholder="例: C-01"></div>
+    </div>
+    <div class="fr-row">
+      <div class="fr"><label>開始時刻</label><input id="f-start" type="time" value="09:00"></div>
+      <div class="fr"><label>終了時刻</label><input id="f-end" type="time" value="10:00"></div>
+    </div>
+    <div class="fr"><label>撮影場所</label><input id="f-loc" placeholder="例: メインスタジオ / 屋外Bスポット"></div>
+    <div class="fr"><label>出演者（カンマ区切り）</label><input id="f-cast" placeholder="例: 田中 花子, 佐藤 健"></div>
+    <div class="fr"><label>スタッフ（カンマ区切り）</label><input id="f-staff" placeholder="例: 鈴木（カメラ）, 佐々木（照明）"></div>
+    <div class="fr"><label>衣装・メイク</label><input id="f-costume" placeholder="例: 衣装A / ナチュラルメイク"></div>
+    <div class="fr"><label>撮影内容</label><textarea id="f-content" placeholder="シーンの概要、アクション、構図など"></textarea></div>
+    <div class="fr"><label>備考</label><input id="f-note" placeholder="例: 照明設定3、小道具：花束"></div>
+    <div class="fr"><label>状態</label>
+      <select id="f-status">
+        <option value="ok">確定</option>
+        <option value="adj">調整中</option>
+        <option value="ng">NG</option>
+        <option value="nd">未定</option>
+      </select>
+    </div>
+    <div class="ma">
+      <button class="mbtn" onclick="closeModals()">キャンセル</button>
+      <button class="mbtn mbtn-p" onclick="saveScene()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- MEMBER MODAL -->
+<div class="modal-bg" id="member-modal">
+  <div class="modal">
+    <h3 id="mm-title">キャストを追加</h3>
+    <div class="fr"><label>氏名</label><input id="m-name" placeholder="氏名を入力"></div>
+    <div id="m-cast-fields">
+      <div class="fr"><label>役名</label><input id="m-rolename" placeholder="役名（出演者の場合）"></div>
+      <div class="fr-row">
+        <div class="fr"><label>入り時間</label><input id="m-arrive" type="time" value="08:30"></div>
+        <div class="fr"><label>終了予定</label><input id="m-leave" type="time" value="18:00"></div>
+      </div>
+      <div class="fr"><label>控え室</label><input id="m-room" placeholder="例: 控え室A"></div>
+    </div>
+    <div id="m-staff-fields" style="display:none">
+      <div class="fr"><label>役職 / 担当</label><input id="m-dept" placeholder="例: カメラマン / 照明"></div>
+      <div class="fr"><label>入り時間</label><input id="m-sarrive" type="time" value="08:00"></div>
+    </div>
+    <div class="fr"><label>連絡先</label><input id="m-tel" placeholder="090-0000-0000"></div>
+    <div class="fr"><label>備考</label><input id="m-note" placeholder="備考"></div>
+    <div class="fr"><label>カラー</label>
+      <select id="m-color">
+        <option value="teal">グリーン</option>
+        <option value="blue">ブルー</option>
+        <option value="coral">コーラル</option>
+        <option value="purple">パープル</option>
+        <option value="amber">アンバー</option>
+        <option value="pink">ピンク</option>
+      </select>
+    </div>
+    <div class="ma">
+      <button class="mbtn" onclick="closeModals()">キャンセル</button>
+      <button class="mbtn mbtn-p" onclick="saveMember()">追加</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───
+const COLORS={
+  teal:{bg:'#E1F5EE',tx:'#085041',bd:'#5DCAA5',hex:'#1D9E75'},
+  blue:{bg:'#E6F1FB',tx:'#0C447C',bd:'#85B7EB',hex:'#378ADD'},
+  coral:{bg:'#FAECE7',tx:'#712B13',bd:'#F0997B',hex:'#D85A30'},
+  purple:{bg:'#EEEDFE',tx:'#3C3489',bd:'#AFA9EC',hex:'#7F77DD'},
+  amber:{bg:'#FAEEDA',tx:'#633806',bd:'#EF9F27',hex:'#BA7517'},
+  pink:{bg:'#FBEAF0',tx:'#72243E',bd:'#ED93B1',hex:'#D4537E'}
+};
+const STATUS={
+  ok:{l:'確定',c:'st-ok'},
+  adj:{l:'調整中',c:'st-adj'},
+  ng:{l:'NG',c:'st-ng'},
+  nd:{l:'未定',c:'st-nd'}
+};
+
+let scenes=[], casts=[], staffs=[];
+let editSceneIdx=null, memberMode='cast';
+let verNum=1.0, isKakutei=false;
+
+// ─── INIT ───
+function init(){
+  casts=[
+    {name:'田中 花子',roleName:'主人公',arrive:'09:00',leave:'18:00',room:'控え室A',tel:'090-1111-2222',note:'',color:'teal'},
+    {name:'佐藤 健',roleName:'相手役',arrive:'10:00',leave:'17:00',room:'控え室B',tel:'090-3333-4444',note:'',color:'blue'},
+  ];
+  staffs=[
+    {name:'鈴木 一郎',dept:'カメラマン',sarrive:'08:00',tel:'090-5555-6666',note:'',color:'coral'},
+    {name:'佐々木 恵',dept:'照明',sarrive:'08:00',tel:'090-7777-8888',note:'',color:'amber'},
+    {name:'中村 誠',dept:'メイク',sarrive:'08:30',tel:'090-9999-0000',note:'',color:'purple'},
+  ];
+  scenes=[
+    {scene:'S-01',cut:'C-01',start:'09:00',end:'09:50',loc:'メインスタジオ',cast:['田中 花子','佐藤 健'],staff:['鈴木 一郎','佐々木 恵'],costume:'衣装A / ナチュラルメイク',content:'主人公の登場シーン。正面ロングショットから始まり、バストアップへ。',note:'照明設定3',status:'ok'},
+    {scene:'S-02',cut:'C-02',start:'10:00',end:'11:00',loc:'セットB（回想）',cast:['田中 花子'],staff:['鈴木 一郎','佐々木 恵'],costume:'衣装B（過去）/ 強調メイク',content:'回想シーン。暖色照明。手持ちカメラで揺れを表現。',note:'暖色フィルター',status:'ok'},
+    {scene:'S-03',cut:'C-03',start:'13:00',end:'14:30',loc:'メインスタジオ',cast:['田中 花子','佐藤 健'],staff:['鈴木 一郎','佐々木 恵','中村 誠'],costume:'衣装A / 同上',content:'クライマックスの対話シーン。2ショット → 切り返し。',note:'セリフ確認要',status:'adj'},
+    {scene:'S-04',cut:'C-04',start:'15:00',end:'16:00',loc:'屋外ロケ（Bスポット）',cast:['佐藤 健'],staff:['鈴木 一郎'],costume:'衣装C / 薄め',content:'エンディング。夕方の光を利用したシルエット。天気次第。',note:'天気確認必要。予備日設定済み',status:'nd'},
+  ];
+  updateVerDate();
+  render();
+}
+
+function updateVerDate(){
+  const d=new Date();
+  document.getElementById('vdate').textContent=`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
+  document.getElementById('vtext').textContent=`Ver.${verNum.toFixed(1)}`;
+}
+function bumpVer(){verNum=Math.round((verNum+0.1)*10)/10;updateVerDate();toast('バージョンを更新しました')}
+function toggleKakutei(){
+  isKakutei=!isKakutei;
+  const b=document.getElementById('vbadge');
+  b.textContent=isKakutei?'決':'仮';
+  b.className='vbadge '+(isKakutei?'kakutei':'kari');
+  toast(isKakutei?'確定版に変更しました':'仮版に変更しました');
+}
+function syncTitle(){
+  document.getElementById('topbar-title').textContent=document.getElementById('p-title').value||'作品タイトル';
+}
+
+// ─── RENDER ───
+function render(){
+  renderScenes(); renderCast(); renderStaff(); renderCostume(); renderSidebar(); updateStats();
+}
+
+function chip(name){
+  const m=casts.find(x=>x.name===name)||staffs.find(x=>x.name===name);
+  const c=m?COLORS[m.color]:COLORS.teal;
+  return `<span class="chip" style="background:${c.bg};color:${c.tx};border-color:${c.bd}">${name}</span>`;
+}
+
+function renderScenes(){
+  document.getElementById('scene-body').innerHTML=scenes.map((s,i)=>`<tr>
+    <td><div class="snum">${s.scene}</div></td>
+    <td><div class="scut">${s.cut}</div></td>
+    <td style="white-space:nowrap">${s.start}</td>
+    <td style="white-space:nowrap">${s.end}</td>
+    <td style="min-width:80px">${s.loc}</td>
+    <td style="min-width:100px"><div class="chips">${s.cast.map(chip).join('')}</div></td>
+    <td style="min-width:90px"><div class="chips">${s.staff.map(chip).join('')}</div></td>
+    <td style="min-width:90px;color:var(--tx2);font-size:10.5px">${s.costume||'—'}</td>
+    <td style="min-width:130px;font-size:10.5px">${s.content||'—'}</td>
+    <td style="min-width:85px;color:var(--tx2);font-size:10.5px">${s.note||'—'}</td>
+    <td><span class="st ${STATUS[s.status].c}">${STATUS[s.status].l}</span></td>
+    <td class="no-print"><div class="row-actions">
+      <button class="ra" onclick="editScene(${i})">編集</button>
+      <button class="ra ra-del" onclick="delScene(${i})">削除</button>
+    </div></td>
+  </tr>`).join('')}
+
+function renderCast(){
+  document.getElementById('cast-body').innerHTML=casts.map((m,i)=>{
+    const c=COLORS[m.color];
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:7px">
+        <div class="av" style="background:${c.bg};color:${c.tx}">${m.name.replace(/\s/g,'').slice(0,2)}</div>
+        <span style="font-weight:500">${m.name}</span>
+      </div></td>
+      <td>${m.roleName||'—'}</td>
+      <td>${m.arrive}</td><td>${m.leave}</td>
+      <td>${m.room||'—'}</td>
+      <td style="color:var(--tx3)">${m.tel||'—'}</td>
+      <td style="color:var(--tx3)">${m.note||'—'}</td>
+      <td class="no-print"><button class="ra ra-del" onclick="delCast(${i})">削除</button></td>
+    </tr>`;
+  }).join('')}
+
+function renderStaff(){
+  document.getElementById('staff-body').innerHTML=staffs.map((m,i)=>{
+    const c=COLORS[m.color];
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:7px">
+        <div class="av" style="background:${c.bg};color:${c.tx}">${m.name.replace(/\s/g,'').slice(0,2)}</div>
+        <span style="font-weight:500">${m.name}</span>
+      </div></td>
+      <td>${m.dept||'—'}</td><td>—</td>
+      <td>${m.sarrive||'—'}</td>
+      <td style="color:var(--tx3)">${m.tel||'—'}</td>
+      <td style="color:var(--tx3)">${m.note||'—'}</td>
+      <td class="no-print"><button class="ra ra-del" onclick="delStaff(${i})">削除</button></td>
+    </tr>`;
+  }).join('')}
+
+function renderCostume(){
+  document.getElementById('costume-body').innerHTML=scenes.flatMap(s=>
+    s.cast.map(c=>`<tr>
+      <td style="font-weight:500">${s.scene} / ${s.cut}</td>
+      <td><div class="chips">${chip(c)}</div></td>
+      <td>${(s.costume||'').split('/')[0]?.trim()||'—'}</td>
+      <td>${(s.costume||'').split('/')[1]?.trim()||'—'}</td>
+      <td style="color:var(--tx2)">${s.note||'—'}</td>
+    </tr>`)
+  ).join('')}
+
+function renderSidebar(){
+  const all=[...casts.map(m=>({...m,type:m.roleName||'出演者'})),...staffs.map(m=>({...m,type:m.dept||'スタッフ'}))];
+  document.getElementById('member-sidebar').innerHTML=all.map(m=>{
+    const c=COLORS[m.color];
+    return `<div class="member-card">
+      <div class="av" style="background:${c.bg};color:${c.tx}">${m.name.replace(/\s/g,'').slice(0,2)}</div>
+      <div class="mc-info"><div class="mc-name">${m.name}</div><div class="mc-role">${m.type}</div></div>
+    </div>`;
+  }).join('')}
+
+function updateStats(){
+  document.getElementById('s-scenes').textContent=scenes.length;
+  document.getElementById('s-cast').textContent=casts.length;
+  document.getElementById('s-staff').textContent=staffs.length;
+  document.getElementById('s-ok').textContent=scenes.filter(s=>s.status==='ok').length;
+  let total=0;
+  scenes.forEach(s=>{
+    const[sh,sm]=s.start.split(':').map(Number);
+    const[eh,em]=s.end.split(':').map(Number);
+    const d=(eh*60+em)-(sh*60+sm);
+    if(d>0)total+=d;
+  });
+  document.getElementById('s-total').textContent=`${Math.floor(total/60)}h ${total%60}m`;
+}
+
+// ─── TABS ───
+function showTab(id,el){
+  ['scenes','cast','staff','costume'].forEach(t=>document.getElementById('tab-'+t).style.display=t===id?'':'none');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ─── SCENE MODAL ───
+function openSceneModal(idx=null){
+  editSceneIdx=idx;
+  const s=idx!==null?scenes[idx]:{scene:'',cut:'',start:'09:00',end:'10:00',loc:'',cast:[],staff:[],costume:'',content:'',note:'',status:'ok'};
+  document.getElementById('sm-title').textContent=idx!==null?'シーンを編集':'シーンを追加';
+  ['scene','cut','start','end','loc','costume','content','note'].forEach(k=>document.getElementById('f-'+k).value=s[k]||'');
+  document.getElementById('f-cast').value=s.cast.join(', ');
+  document.getElementById('f-staff').value=s.staff.join(', ');
+  document.getElementById('f-status').value=s.status;
+  document.getElementById('scene-modal').classList.add('open');
+}
+function saveScene(){
+  const scene=document.getElementById('f-scene').value.trim();
+  if(!scene)return;
+  const obj={
+    scene,
+    cut:document.getElementById('f-cut').value.trim(),
+    start:document.getElementById('f-start').value,
+    end:document.getElementById('f-end').value,
+    loc:document.getElementById('f-loc').value.trim(),
+    cast:document.getElementById('f-cast').value.split(',').map(s=>s.trim()).filter(Boolean),
+    staff:document.getElementById('f-staff').value.split(',').map(s=>s.trim()).filter(Boolean),
+    costume:document.getElementById('f-costume').value.trim(),
+    content:document.getElementById('f-content').value.trim(),
+    note:document.getElementById('f-note').value.trim(),
+    status:document.getElementById('f-status').value
+  };
+  if(editSceneIdx!==null)scenes[editSceneIdx]=obj;else scenes.push(obj);
+  closeModals(); render();
+  toast(editSceneIdx!==null?'シーンを更新しました':'シーンを追加しました');
+}
+function editScene(i){openSceneModal(i)}
+function delScene(i){if(confirm('このシーンを削除しますか？')){scenes.splice(i,1);render();toast('シーンを削除しました')}}
+
+// ─── MEMBER MODAL ───
+function openMemberModal(mode){
+  memberMode=mode;
+  document.getElementById('mm-title').textContent=mode==='cast'?'出演者を追加':'スタッフを追加';
+  document.getElementById('m-cast-fields').style.display=mode==='cast'?'':'none';
+  document.getElementById('m-staff-fields').style.display=mode==='staff'?'':'none';
+  ['m-name','m-rolename','m-room','m-tel','m-note','m-dept'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)el.value='';
+  });
+  document.getElementById('member-modal').classList.add('open');
+}
+function saveMember(){
+  const name=document.getElementById('m-name').value.trim();
+  if(!name)return;
+  if(memberMode==='cast'){
+    casts.push({name,roleName:document.getElementById('m-rolename').value.trim(),arrive:document.getElementById('m-arrive').value,leave:document.getElementById('m-leave').value,room:document.getElementById('m-room').value.trim(),tel:document.getElementById('m-tel').value.trim(),note:document.getElementById('m-note').value.trim(),color:document.getElementById('m-color').value});
+  }else{
+    staffs.push({name,dept:document.getElementById('m-dept').value.trim(),sarrive:document.getElementById('m-sarrive').value,tel:document.getElementById('m-tel').value.trim(),note:document.getElementById('m-note').value.trim(),color:document.getElementById('m-color').value});
+  }
+  closeModals(); render();
+  toast((memberMode==='cast'?'出演者':'スタッフ')+'を追加しました');
+}
+function delCast(i){casts.splice(i,1);render()}
+function delStaff(i){staffs.splice(i,1);render()}
+
+function closeModals(){
+  document.querySelectorAll('.modal-bg').forEach(m=>m.classList.remove('open'));
+  editSceneIdx=null;
+}
+document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
+
+// ─── PRINT ───
+function doPrint(){window.print()}
+
+// ─── PDF OUTPUT ───
+function doPDF(){
+  const {jsPDF}=window.jspdf;
+  if(!jsPDF){alert('PDF生成ライブラリが読み込まれていません');return}
+
+  const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  const pageW=doc.internal.pageSize.getWidth();
+  const pageH=doc.internal.pageSize.getHeight();
+  const margin=12;
+  let y=margin;
+
+  const title=document.getElementById('p-title').value||'作品タイトル';
+  const date=document.getElementById('p-date').value;
+  const dir=document.getElementById('p-dir').value;
+  const prd=document.getElementById('p-prd').value;
+  const meet=document.getElementById('p-meet').value;
+  const mtime=document.getElementById('p-mtime').value;
+  const stName=document.getElementById('st-name').value;
+  const stAddr=document.getElementById('st-addr').value;
+  const stTel=document.getElementById('st-tel').value;
+  const stContact=document.getElementById('st-contact').value;
+  const stSta=document.getElementById('st-sta').value;
+  const stMap=document.getElementById('st-map').value.replace(/\n/g,' / ');
+  const verLabel=isKakutei?'決':'仮';
+  const verStr=`Ver.${verNum.toFixed(1)}（${verLabel}）　更新日: ${document.getElementById('vdate').textContent}`;
+
+  // helper: section heading
+  function secHead(text){
+    doc.setFillColor(245,244,240);
+    doc.rect(margin,y,pageW-margin*2,5.5,'F');
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(7);
+    doc.setTextColor(90,90,85);
+    doc.text(text.toUpperCase(),margin+2,y+3.8);
+    y+=7;
+  }
+
+  // ── ヘッダー ──
+  doc.setFillColor(8,80,65);
+  doc.rect(0,0,pageW,14,'F');
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(14);
+  doc.setTextColor(255,255,255);
+  doc.text(title+'　香盤表',margin,9.5);
+  doc.setFontSize(7);
+  doc.setFont('helvetica','normal');
+  doc.setTextColor(200,235,220);
+  const metaStr=`撮影日: ${date}　監督: ${dir}　プロデューサー: ${prd}　集合: ${meet} ${mtime}　${verStr}`;
+  doc.text(metaStr,margin,12.5);
+  y=18;
+
+  // ── スタジオ情報 ──
+  secHead('スタジオ情報');
+  doc.setFontSize(7);
+  doc.setFont('helvetica','normal');
+  doc.setTextColor(50,50,50);
+  const stInfo=`スタジオ名: ${stName}　住所: ${stAddr}　TEL: ${stTel}　担当: ${stContact}　最寄り: ${stSta}　部屋割り: ${stMap}`;
+  const stLines=doc.splitTextToSize(stInfo,pageW-margin*2);
+  doc.text(stLines,margin,y);
+  y+=stLines.length*4+3;
+
+  // ── シーン一覧 ──
+  secHead('シーン一覧');
+  doc.autoTable({
+    startY:y,
+    margin:{left:margin,right:margin},
+    styles:{fontSize:7,cellPadding:2,font:'helvetica',textColor:[40,40,40],lineColor:[210,210,205],lineWidth:0.3},
+    headStyles:{fillColor:[240,239,235],textColor:[80,80,75],fontStyle:'bold',fontSize:6.5},
+    alternateRowStyles:{fillColor:[249,248,245]},
+    columnStyles:{
+      0:{cellWidth:14},1:{cellWidth:14},2:{cellWidth:14},3:{cellWidth:14},
+      4:{cellWidth:28},5:{cellWidth:32},6:{cellWidth:28},
+      7:{cellWidth:30},8:{cellWidth:'auto'},9:{cellWidth:28},10:{cellWidth:16}
+    },
+    head:[['シーン','カット','開始','終了','撮影場所','出演者','スタッフ','衣装・メイク','撮影内容','備考','状態']],
+    body:scenes.map(s=>[
+      s.scene,s.cut,s.start,s.end,s.loc,
+      s.cast.join('、'),s.staff.join('、'),
+      s.costume,s.content,s.note,
+      STATUS[s.status].l
+    ]),
+    didParseCell:function(data){
+      if(data.section==='body'&&data.column.index===10){
+        const st=scenes[data.row.index]?.status;
+        if(st==='ok')data.cell.styles.textColor=[59,109,17];
+        else if(st==='adj')data.cell.styles.textColor=[133,79,11];
+        else if(st==='ng')data.cell.styles.textColor=[163,45,45];
+      }
+    }
+  });
+  y=doc.lastAutoTable.finalY+5;
+
+  // new page check
+  function checkPage(neededH){if(y+neededH>pageH-14){doc.addPage();y=12}}
+
+  // ── 出演者 & スタッフ (2列) ──
+  checkPage(30);
+  const colW=(pageW-margin*2-6)/2;
+
+  // 出演者
+  secHead('出演者リスト');
+  doc.autoTable({
+    startY:y,
+    margin:{left:margin,right:margin+colW+6},
+    styles:{fontSize:7,cellPadding:2,font:'helvetica',textColor:[40,40,40],lineColor:[210,210,205],lineWidth:0.3},
+    headStyles:{fillColor:[240,239,235],textColor:[80,80,75],fontStyle:'bold',fontSize:6.5},
+    alternateRowStyles:{fillColor:[249,248,245]},
+    head:[['氏名','役名','入り','終了','控え室','連絡先']],
+    body:casts.map(m=>[m.name,m.roleName||'—',m.arrive,m.leave,m.room||'—',m.tel||'—'])
+  });
+  const castY=doc.lastAutoTable.finalY;
+
+  // スタッフ
+  const staffStartY=y; // align top with cast
+  doc.autoTable({
+    startY:staffStartY,
+    margin:{left:margin+colW+6,right:margin},
+    styles:{fontSize:7,cellPadding:2,font:'helvetica',textColor:[40,40,40],lineColor:[210,210,205],lineWidth:0.3},
+    headStyles:{fillColor:[240,239,235],textColor:[80,80,75],fontStyle:'bold',fontSize:6.5},
+    alternateRowStyles:{fillColor:[249,248,245]},
+    head:[['氏名','役職','入り','連絡先','備考']],
+    body:staffs.map(m=>[m.name,m.dept||'—',m.sarrive||'—',m.tel||'—',m.note||'—'])
+  });
+  y=Math.max(castY,doc.lastAutoTable.finalY)+5;
+
+  // ── 衣装・メイク ──
+  checkPage(20);
+  secHead('衣装・メイク一覧');
+  const cosRows=scenes.flatMap(s=>s.cast.map(c=>[
+    s.scene+' / '+s.cut, c,
+    (s.costume||'').split('/')[0]?.trim()||'—',
+    (s.costume||'').split('/')[1]?.trim()||'—',
+    s.note||'—'
+  ]));
+  doc.autoTable({
+    startY:y,
+    margin:{left:margin,right:margin},
+    styles:{fontSize:7,cellPadding:2,font:'helvetica',textColor:[40,40,40],lineColor:[210,210,205],lineWidth:0.3},
+    headStyles:{fillColor:[240,239,235],textColor:[80,80,75],fontStyle:'bold',fontSize:6.5},
+    alternateRowStyles:{fillColor:[249,248,245]},
+    head:[['シーン/カット','出演者','衣装','メイク','備考（つながり注意）']],
+    body:cosRows
+  });
+
+  // ── フッター ──
+  const totalPages=doc.internal.getNumberOfPages();
+  for(let i=1;i<=totalPages;i++){
+    doc.setPage(i);
+    doc.setFillColor(245,244,240);
+    doc.rect(0,pageH-8,pageW,8,'F');
+    doc.setFontSize(6.5);
+    doc.setFont('helvetica','normal');
+    doc.setTextColor(140,140,135);
+    doc.text(`${title}　香盤表　${verStr}`,margin,pageH-3);
+    doc.text(`${i} / ${totalPages}`,pageW-margin,pageH-3,{align:'right'});
+  }
+
+  doc.save(`${title}_香盤表.pdf`);
+  toast('PDFを出力しました');
+}
+
+// ─── TOAST ───
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ─── START ───
+init();
+</script>
+</body>
+</html>
